@@ -56,8 +56,7 @@ def fetch_port():
     return {"fetched_at": int(time.time()), "queues": data}
 
 
-def fetch_route_stations(route):
-    name, direction = route["routeName"], route["direction"]
+def fetch_dir_stops(name, direction):
     body = f"routeName={name}&dir={direction}&lang=zh_cn&device=web"
     for attempt in range(3):
         try:
@@ -65,21 +64,36 @@ def fetch_route_stations(route):
             break
         except Exception:
             if attempt == 2:
-                return None
+                return None, None
             time.sleep(2 * (attempt + 1))
     if str(j.get("header")) != "000":
-        return None
+        return None, None
     d = j["data"]
+    stops = [
+        {"staCode": s["staCode"], "staName": s["staName"],
+         "laneName": s.get("laneName", "")}
+        for s in d.get("routeInfo", [])
+    ]
+    return d.get("routeCode"), stops
+
+
+def fetch_route_stations(route):
+    name = route["routeName"]
+    code, stops0 = fetch_dir_stops(name, "0")
+    if not stops0:
+        return None
+    dirs = [{"dir": "0", "to": stops0[-1]["staName"], "stops": stops0}]
+    # 双向线才有 dir=1；循环/单向线官方回 header 003，自动跳过
+    _, stops1 = fetch_dir_stops(name, "1")
+    if stops1:
+        dirs.append({"dir": "1", "to": stops1[-1]["staName"], "stops": stops1})
     return {
         "routeName": name,
-        "routeCode": d.get("routeCode", name.rjust(5, "0")),
-        "direction": direction,
+        "routeCode": code or name.rjust(5, "0"),
+        "direction": "0",
         "color": route.get("color", ""),
-        "stops": [
-            {"staCode": s["staCode"], "staName": s["staName"],
-             "laneName": s.get("laneName", "")}
-            for s in d.get("routeInfo", [])
-        ],
+        "stops": stops0,
+        "dirs": dirs,
     }
 
 
@@ -115,7 +129,9 @@ def main():
     if os.path.exists("data/macau-routes.json"):
         try:
             with open("data/macau-routes.json", encoding="utf-8") as f:
-                routes_fresh = time.time() - json.load(f)["fetched_at"] < 6 * 3600
+                old = json.load(f)
+                routes_fresh = (time.time() - old["fetched_at"] < 6 * 3600
+                                and all("dirs" in r for r in old["routes"]))
         except Exception:
             pass
     if os.environ.get("SLOT", "0") == "0" and not routes_fresh:
