@@ -10,9 +10,9 @@ Terminus X 的自有数据管道：GitHub Action 定时抓取公开交通数据�
 
 ## 结构
 - `scripts/fetch.py` 抓取脚本
-- `.github/workflows/fetch.yml` 定时任务（15 错峰拼分钟级更新口岸数据）
+- `.github/workflows/fetch.yml` 定时任务（每 5 分钟更新口岸数据）
 - `data/port.json` 口岸轮候（App 拉取）
 - `data/macau-routes.json` 澳门线路/站点索引（App 拉取或随包内置）
 
 ## 说明
-数据来自官方公开接口，经自有管道缓存，延迟约 1-2 分钟。
+数据来自官方公开接口，经自有管道缓存，延迟约 5 分钟。
