@@ -95,8 +95,9 @@ def fetch_macau_routes():
             time.sleep(3 * (attempt + 1))
     if str(j.get("header")) != "000":
         raise RuntimeError(f"route list header={j.get('header')}")
-    routes = j["data"]["routeList"]
-    with ThreadPoolExecutor(max_workers=2) as ex:
+    # routeList 的 direction 2 实测 getRouteData 必须传 dir=0 才返回全线站序
+    routes = [{**r, "direction": "0"} for r in j["data"]["routeList"]]
+    with ThreadPoolExecutor(max_workers=3) as ex:
         results = [r for r in ex.map(fetch_route_stations, routes) if r]
     return {"fetched_at": int(time.time()), "routes": results}
 
