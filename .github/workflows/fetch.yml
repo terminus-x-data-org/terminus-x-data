@@ -1,29 +1,24 @@
 name: fetch-data
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: fetch-data
+  cancel-in-progress: false
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        slot: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     steps:
       - uses: actions/checkout@v4
-      - name: stagger
-        run: sleep $(( ${{ matrix.slot }} * 60 ))
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: sync latest
-        run: git pull --rebase origin main || true
       - name: fetch
         env:
-          SLOT: ${{ matrix.slot }}
+          SLOT: "0"
         run: python scripts/fetch.py
       - name: commit
         run: |
@@ -32,9 +27,4 @@ jobs:
           git add data/
           git diff --cached --quiet && exit 0
           git commit -m "data: $(date -u +%FT%TZ)"
-          for i in 1 2 3; do
-            git push && exit 0
-            git pull --rebase origin main || git rebase --abort
-            sleep 5
-          done
-          exit 1
+          git push
