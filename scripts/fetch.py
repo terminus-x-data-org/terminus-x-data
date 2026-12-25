@@ -110,7 +110,14 @@ def main():
     os.makedirs("data", exist_ok=True)
     write_json("data/port.json", fetch_port())
     print("port ok")
-    if os.environ.get("SLOT", "0") == "0":
+    routes_fresh = False
+    if os.path.exists("data/macau-routes.json"):
+        try:
+            with open("data/macau-routes.json", encoding="utf-8") as f:
+                routes_fresh = time.time() - json.load(f)["fetched_at"] < 6 * 3600
+        except Exception:
+            pass
+    if os.environ.get("SLOT", "0") == "0" and not routes_fresh:
         try:
             routes = fetch_macau_routes()
             if len(routes["routes"]) >= 80:
